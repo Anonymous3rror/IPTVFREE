@@ -1,0 +1,67 @@
+import { useQuery } from '@tanstack/react-query';
+import { storage } from '@/services/storage';
+import { parseM3U, deduplicateChannels } from '@/lib/m3u-parser';
+import { fetchWithFallback } from '@/lib/fetch-utils';
+import { ChannelGrid } from '@/components/ChannelGrid';
+import { Film, Loader2, AlertCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+
+export default function Movies() {
+  const { data: channels, isLoading, error, refetch } = useQuery({
+    queryKey: ['movies'],
+    queryFn: async () => {
+      const settings = await storage.getSettings();
+      const movieRepos = settings.repositories.filter(r => r.categoryType === 'movie' && r.type === 'simple');
+      const allUrls = movieRepos.flatMap(r => r.items);
+
+      const allChannels = await Promise.all(
+        allUrls.map(async (url) => {
+          try {
+            const res = await fetchWithFallback(url);
+            const text = await res.text();
+            const raw = parseM3U(text, true);
+            return raw.map(c => ({ ...c, categoryType: 'movie' as const }));
+          } catch (e) {
+            console.error(`Failed to fetch playlist: ${url}`, e);
+            return [];
+          }
+        })
+      );
+      return deduplicateChannels(allChannels.flat());
+    },
+  });
+
+  return (
+    <div className="container px-4 md:px-8 mx-auto py-12">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
+        <div>
+          <div className="flex items-center space-x-3 mb-3">
+            <div className="p-2 bg-primary/10 rounded-lg text-primary">
+              <Film className="h-6 w-6" />
+            </div>
+            <h1 className="font-heading text-3xl font-extrabold tracking-tight">On-Demand Movies</h1>
+          </div>
+          <p className="text-muted-foreground max-w-2xl">
+            Explore a vast collection of movies. Enjoy high-quality streaming on any device without the need for additional plugins or apps.
+          </p>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="flex flex-col items-center justify-center py-32 space-y-4">
+          <Loader2 className="h-10 w-10 text-primary animate-spin" />
+          <p className="text-muted-foreground font-medium">Fetching movie list...</p>
+        </div>
+      ) : error ? (
+        <div className="flex flex-col items-center justify-center py-32 text-center">
+          <AlertCircle className="h-12 w-12 text-destructive mb-4" />
+          <h2 className="text-xl font-bold mb-2">Failed to load content</h2>
+          <p className="text-muted-foreground mb-6 max-w-md">There was an error fetching the movie playlists. Please check your admin configuration or try again.</p>
+          <Button onClick={() => refetch()}>Reload Content</Button>
+        </div>
+      ) : (
+        <ChannelGrid channels={channels || []} />
+      )}
+    </div>
+  );
+}

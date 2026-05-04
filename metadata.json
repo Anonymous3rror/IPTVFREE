@@ -1,0 +1,12 @@
+{
+  "name": "BDIX Live TV Streaming",
+  "description": "IPTV aggregation and playback platform for browsing public live TV and movie playlists. Watch streams directly in your browser.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "IPTV Aggregation",
+    "HLS Stream Playback",
+    "M3U Playlist Parsing",
+    "Admin Dashboard",
+    "Dark Mode Support"
+  ]
+}
